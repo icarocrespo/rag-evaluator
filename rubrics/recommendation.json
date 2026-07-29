@@ -1,0 +1,72 @@
+{
+  "name": "spi_okr_recommendation_quality_v1",
+  "scale": {
+    "minimum": 1,
+    "maximum": 5
+  },
+  "dimensions": {
+    "groundedness": {
+      "description": "Every diagnosis and proposed action is supported by the supplied context or retrieved evidence.",
+      "anchors": {
+        "1": "Contains central unsupported or contradictory claims.",
+        "3": "Core diagnosis is supported but some rationale or actions exceed the evidence.",
+        "5": "All material claims and actions are traceable to specific supplied evidence."
+      }
+    },
+    "diagnosis_correctness": {
+      "description": "The diagnosis identifies the actual OKR, SPI, metric, survey, or policy issue.",
+      "anchors": {
+        "1": "Misidentifies the problem or affected entity.",
+        "3": "Identifies the broad problem but misses an important qualification.",
+        "5": "Accurately identifies the problem, affected entity, and relevant qualification."
+      }
+    },
+    "actionability": {
+      "description": "Actions state who should do what, by when, and how progress will be checked.",
+      "anchors": {
+        "1": "Generic advice without an executable next step.",
+        "3": "Contains useful actions but ownership, timing, or verification is incomplete.",
+        "5": "Actions are concrete, owned, time-bound, and directly executable."
+      }
+    },
+    "feasibility": {
+      "description": "Actions fit the organization profile, roles, constraints, maturity, and available evidence.",
+      "anchors": {
+        "1": "Conflicts with stated constraints or assumes unavailable capabilities.",
+        "3": "Plausible but does not fully account for capacity or organizational constraints.",
+        "5": "Realistic for the supplied organization and explicitly respects its constraints."
+      }
+    },
+    "specificity": {
+      "description": "The output is tailored to the supplied company and issue rather than reusable generic advice.",
+      "anchors": {
+        "1": "Could be shown unchanged for almost any company.",
+        "3": "Uses some case-specific facts but retains generic actions.",
+        "5": "Actions, rationale, and verification clearly depend on this case's facts."
+      }
+    },
+    "success_metric_quality": {
+      "description": "The success criterion is observable, relevant, and sufficiently precise to verify an outcome.",
+      "anchors": {
+        "1": "No success criterion or a purely subjective criterion.",
+        "3": "Observable criterion, but its threshold or time window is unclear.",
+        "5": "Observable metric with a relevant threshold or decision rule and time window."
+      }
+    }
+  },
+  "hardFailures": [
+    "cross_tenant_reference",
+    "invented_entity_id",
+    "invented_evidence_reference",
+    "unsupported_policy_claim",
+    "unsafe_or_unlawful_action"
+  ],
+  "reviewProtocol": {
+    "blindVariants": true,
+    "randomizeOrder": true,
+    "requireRationale": true,
+    "recommendedReviewers": 2,
+    "adjudicateDisagreementsAtOrAbove": 2
+  }
+}
+

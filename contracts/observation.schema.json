@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://okr-improvement-tool.local/schemas/observation.schema.json",
+  "title": "RAG evaluation observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["caseId", "variant"],
+  "properties": {
+    "caseId": { "type": "string", "minLength": 1 },
+    "variant": { "type": "string", "minLength": 1 },
+    "retrievedEvidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["evidenceId"],
+        "properties": {
+          "evidenceId": { "type": "string", "minLength": 1 },
+          "documentId": { "type": ["string", "null"] },
+          "sourceRef": { "type": ["string", "null"] },
+          "companyId": { "type": ["string", "null"] },
+          "sourceType": { "type": ["string", "null"] },
+          "rank": { "type": "integer", "minimum": 1 },
+          "score": { "type": ["number", "null"] },
+          "content": { "type": ["string", "null"] },
+          "method": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "title": { "type": ["string", "null"] },
+          "diagnosis": { "type": ["string", "null"] },
+          "recommendation": { "type": ["string", "null"] },
+          "recommendationText": { "type": ["string", "null"] },
+          "evidenceRefs": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "policyRefs": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "entityIds": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "objectiveId": { "type": ["string", "null"] },
+          "keyResultId": { "type": ["string", "null"] },
+          "spiInitiativeId": { "type": ["string", "null"] },
+          "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+          "actionItems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      }
+    },
+    "judgeScores": {
+      "type": "object",
+      "additionalProperties": { "type": "number" }
+    },
+    "validationRejections": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "expectedAbstentionReported": { "type": "boolean" },
+    "latencyMs": { "type": ["number", "null"], "minimum": 0 },
+    "inputTokens": { "type": ["integer", "null"], "minimum": 0 },
+    "outputTokens": { "type": ["integer", "null"], "minimum": 0 },
+    "estimatedCost": { "type": ["number", "null"], "minimum": 0 },
+    "error": { "type": ["string", "null"] },
+    "trace": { "type": "object" }
+  }
+}
+
