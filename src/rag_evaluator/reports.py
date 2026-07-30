@@ -19,22 +19,34 @@ def _markdown(report: EvaluationReport) -> str:
         "",
         "## Variant summary",
         "",
-        "| Variant | Coverage | Tenant leaks | Invalid evidence refs | Invalid entity refs | Invalid policy refs |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| Variant | Case coverage | Retrieval traces | Tenant leaks | Invalid evidence refs | Invalid entity refs | Invalid policy refs |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for variant, summary in report.variants.items():
         failures = summary["hardFailures"]
+        trace_coverage = summary["metrics"].get(
+            "availability.retrieval_trace", {"mean": 0.0}
+        )["mean"]
         lines.append(
-            f"| {variant} | {summary['coverage']:.1%} | "
+            f"| {variant} | {summary['coverage']:.1%} | {trace_coverage:.1%} | "
             f"{failures['tenantLeakageCases']} | {failures['invalidEvidenceReferences']} | "
             f"{failures['invalidEntityReferences']} | {failures['invalidPolicyReferences']} |"
         )
 
     for variant, summary in report.variants.items():
-        lines.extend(["", f"## {variant}", "", "| Metric | Mean | P50 | P95 |", "|---|---:|---:|---:|"])
+        lines.extend(
+            [
+                "",
+                f"## {variant}",
+                "",
+                "| Metric | Mean | P50 | P95 | Coverage |",
+                "|---|---:|---:|---:|---:|",
+            ]
+        )
         for name, values in summary["metrics"].items():
             lines.append(
-                f"| {name} | {values['mean']:.4f} | {values['p50']:.4f} | {values['p95']:.4f} |"
+                f"| {name} | {values['mean']:.4f} | {values['p50']:.4f} | "
+                f"{values['p95']:.4f} | {values['coverage']:.1%} |"
             )
 
     if report.comparisons:

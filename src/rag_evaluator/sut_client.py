@@ -9,6 +9,12 @@ from typing import Any
 
 from .config import ServiceConfig
 from .errors import ServiceClientError
+from .java_api import (
+    JAVA_CONTRACT,
+    normalize_ai_insight,
+    normalize_knowledge_chunk,
+    normalize_recommendation_case,
+)
 
 
 @dataclass(frozen=True)
@@ -16,12 +22,19 @@ class ServiceSnapshot:
     knowledge_chunks: int
     ai_insights: int
     recommendation_cases: int
+    recommendation_action_items: int
+    knowledge_by_source_type: dict[str, int]
 
-    def to_dict(self) -> dict[str, int]:
+    def to_dict(self) -> dict[str, Any]:
         return {
+            "javaContract": JAVA_CONTRACT,
             "knowledgeChunks": self.knowledge_chunks,
+            "knowledgeBySourceType": self.knowledge_by_source_type,
             "aiInsights": self.ai_insights,
             "recommendationCases": self.recommendation_cases,
+            "recommendationActionItems": self.recommendation_action_items,
+            "retrievalTraceAvailable": False,
+            "generationEndpointsInvoked": False,
         }
 
 
@@ -74,9 +87,29 @@ class RecommendationServiceClient:
         return value
 
     def read_only_snapshot(self) -> ServiceSnapshot:
-        return ServiceSnapshot(
-            knowledge_chunks=len(self.list_knowledge()),
-            ai_insights=len(self.list_ai_insights()),
-            recommendation_cases=len(self.list_recommendation_cases()),
-        )
+        knowledge = self.list_knowledge()
+        insights = self.list_ai_insights()
+        cases = self.list_recommendation_cases()
 
+        normalized_knowledge = [
+            normalize_knowledge_chunk(item, rank)
+            for rank, item in enumerate(knowledge, start=1)
+        ]
+        for item in insights:
+            normalize_ai_insight(item)
+        normalized_cases = [normalize_recommendation_case(item) for item in cases]
+
+        by_source_type: dict[str, int] = {}
+        for item in normalized_knowledge:
+            source_type = item.get("sourceType")
+            key = source_type if isinstance(source_type, str) and source_type else "UNSPECIFIED"
+            by_source_type[key] = by_source_type.get(key, 0) + 1
+        return ServiceSnapshot(
+            knowledge_chunks=len(knowledge),
+            ai_insights=len(insights),
+            recommendation_cases=len(cases),
+            recommendation_action_items=sum(
+                len(item.get("actionItems", [])) for item in normalized_cases
+            ),
+            knowledge_by_source_type=dict(sorted(by_source_type.items())),
+        )

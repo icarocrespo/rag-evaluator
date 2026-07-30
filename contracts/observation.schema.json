@@ -8,20 +8,26 @@
   "properties": {
     "caseId": { "type": "string", "minLength": 1 },
     "variant": { "type": "string", "minLength": 1 },
+    "retrievalTraceAvailable": { "type": "boolean", "default": true },
     "retrievedEvidence": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": true,
-        "required": ["evidenceId"],
+        "anyOf": [
+          { "required": ["evidenceId"] },
+          { "required": ["id"] }
+        ],
         "properties": {
           "evidenceId": { "type": "string", "minLength": 1 },
+          "id": { "type": "string", "minLength": 1 },
           "documentId": { "type": ["string", "null"] },
           "sourceRef": { "type": ["string", "null"] },
           "companyId": { "type": ["string", "null"] },
           "sourceType": { "type": ["string", "null"] },
           "rank": { "type": "integer", "minimum": 1 },
           "score": { "type": ["number", "null"] },
+          "similarity": { "type": ["number", "null"] },
           "content": { "type": ["string", "null"] },
           "method": { "type": ["string", "null"] }
         }
@@ -35,8 +41,20 @@
         "properties": {
           "title": { "type": ["string", "null"] },
           "diagnosis": { "type": ["string", "null"] },
+          "rootCauseHypothesis": { "type": ["string", "null"] },
           "recommendation": { "type": ["string", "null"] },
           "recommendationText": { "type": ["string", "null"] },
+          "category": { "type": ["string", "null"] },
+          "impact": { "type": ["string", "null"] },
+          "sourceKind": {
+            "type": ["string", "null"],
+            "enum": ["ai-insight", "recommendation-case", null]
+          },
+          "evidenceReferenceMode": {
+            "type": "string",
+            "enum": ["structured", "textual", "mixed"],
+            "default": "structured"
+          },
           "evidenceRefs": {
             "type": "array",
             "items": { "type": "string" }
@@ -80,4 +98,3 @@
     "trace": { "type": "object" }
   }
 }
-

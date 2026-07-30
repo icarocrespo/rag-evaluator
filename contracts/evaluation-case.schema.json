@@ -9,6 +9,11 @@
     "caseId": { "type": "string", "minLength": 1 },
     "companyId": { "type": "string", "minLength": 1 },
     "query": { "type": "string", "minLength": 1 },
+    "querySource": {
+      "type": "string",
+      "enum": ["controlled", "context-builder", "user"],
+      "default": "controlled"
+    },
     "relevantEvidence": {
       "type": "array",
       "items": {
@@ -67,4 +72,3 @@
     "metadata": { "type": "object" }
   }
 }
-

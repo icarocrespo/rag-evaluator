@@ -11,16 +11,21 @@ The evaluator separates four questions:
 
 ## Initial variants
 
-Run the same case IDs through:
+For controlled experiments, run the same case IDs through:
 
 1. `deterministic`
 2. `llm_no_rag`
 3. `lexical_rag`
 4. `vector_rag`
-5. `per_finding_vector_rag`
+5. `vector_rag_hash_ingestion`
 
 Pin all non-tested parameters. Record model identifiers, prompt/context hashes,
 temperature, retrieval `k`, embedding identifiers, latency, tokens, and errors.
+
+The finalized Java service uses one synthetic context-builder query with `k=8`.
+Vector retrieval is primary; lexical retrieval is only an empty/error fallback.
+Treat the variants above as experimental conditions, not as claims that every
+condition is selectable through the production API.
 
 ## Dataset stages
 
@@ -49,6 +54,10 @@ Retrieval:
 - Recall@k and nDCG@k as primary measures.
 - Precision@k, MAP@k, MRR@k, tenant leakage, and latency as secondary measures.
 
+Only report retrieval metrics when `retrievalTraceAvailable` is true and the trace
+contains the actual ordered top-K list. A knowledge inventory from
+`GET /api/v1/knowledge/documents` is not a retrieval trace.
+
 Recommendation:
 
 - hard-gate pass/fail;
@@ -74,6 +83,11 @@ The following must remain zero:
 - invented entity references;
 - invalid policy references.
 
+Textual evidenceRefs permitted by the AI-insight prompt are not automatically
+classified as invented. Report them as unverified and adjudicate groundedness with
+the blinded review rubric. Structured IDs and prefixed references remain exact
+hard gates.
+
 Use `--fail-on-hard-gates` in automated regression runs.
 
 ## Human review
@@ -97,4 +111,3 @@ Compare variants on paired cases. Report:
 
 For dissertation claims, choose the final sample size with a power analysis based on
 pilot variance or paired preference rate. Do not treat smoke-data scores as evidence.
-

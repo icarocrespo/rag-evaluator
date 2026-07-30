@@ -19,7 +19,9 @@ are available for data analysis, Ragas metrics, and model-based judging.
 - Arbitrary human or model-judge dimensions through `judgeScores`.
 - Per-variant aggregation and paired bootstrap confidence intervals.
 - JSON, CSV, and Markdown reports.
-- A read-only probe for the existing recommendation-service endpoints.
+- Production DTO adapters and a read-only API capture for selected persisted
+  `AiInsightDTO` and `RecommendationCaseDTO` records.
+- A read-only contract/inventory probe for the finalized recommendation service.
 - Smoke examples based on `docs/E2E_TEST_DATA_DML.sql`.
 
 ## Quick start
@@ -63,6 +65,7 @@ datasets/examples/            Smoke-only dataset and synthetic observations
 rubrics/                      Expert/model-judge scorecards
 src/rag_evaluator/
   metrics/                    Deterministic scorers
+  java_api.py                 Final Java DTO normalization
   cli.py                      Command-line interface
   runner.py                   Evaluation and paired comparisons
   schemas.py                  Runtime contract validation
@@ -75,6 +78,7 @@ tests/                        Standard-library unit tests
 An evaluation dataset is JSONL with one gold case per line. Important fields include:
 
 - `caseId`, `companyId`, and `query`
+- `querySource`: `controlled`, `context-builder`, or `user`
 - `relevantEvidence`: graded gold chunks or documents and stable aliases
 - `validEvidenceRefs` and `validPolicyRefs`: references the generator may cite
 - `forbiddenEvidenceIds`: cross-tenant or known-wrong evidence
@@ -85,6 +89,7 @@ An evaluation dataset is JSONL with one gold case per line. Important fields inc
 
 An observations file is JSONL with one `(caseId, variant)` run per line:
 
+- `retrievalTraceAvailable`; when false, retrieval metrics are omitted
 - ranked `retrievedEvidence`, including the tenant, score, and retrieval method
 - normalized recommendations and action items
 - validation rejections
@@ -97,15 +102,22 @@ and [contracts/observation.schema.json](contracts/observation.schema.json).
 
 ## Experiment variants
 
-Use the same frozen cases for every configuration. Recommended initial variants are:
+Use the same frozen cases for every configuration. Useful controlled variants are:
 
 ```text
 deterministic
 llm_no_rag
 lexical_rag
 vector_rag
-per_finding_vector_rag
+vector_rag_hash_ingestion
 ```
+
+These are experiment labels, not all runtime switches in the finalized service.
+Production performs one context-builder retrieval at `k=8`; vector retrieval is
+the primary path and lexical retrieval is used only when vector results are empty
+or fail. Recommendation cases may use LLM planning or deterministic fallback, but
+that path is not persisted. Do not label a captured record as one path unless a
+controlled run establishes it.
 
 The `--baseline` option pairs cases by `caseId` and reports the candidate-minus-baseline
 mean difference with a seeded bootstrap 95% interval. A positive difference is better
@@ -143,8 +155,12 @@ third-party metric API changes.
 
 ## Existing Java service compatibility
 
-The evaluator does not invoke generation endpoints because the current endpoints
-persist insights and recommendation cases. The safe black-box command is read-only:
+The finalized service exposes authenticated read endpoints for knowledge chunks,
+AI insights, and recommendation cases. It does not expose the ranked evidence used
+for a generation. The evaluator therefore never invokes the generation endpoints,
+because those endpoints persist data.
+
+The safe contract/inventory probe is read-only:
 
 ```powershell
 $env:RAG_EVALUATOR_BASE_URL = "http://localhost:8085"
@@ -154,12 +170,31 @@ $env:PYTHONPATH = "src"
 .\.venv\Scripts\python.exe -m rag_evaluator probe-api
 ```
 
-This reports only the number of visible knowledge chunks, AI insights, and
-recommendation cases. It does not claim those knowledge chunks were retrieved.
+This validates the visible DTO shapes and reports knowledge chunks by source type,
+AI insight count, recommendation-case count, and nested action-item count. It also
+states that no generation endpoint was invoked and no retrieval trace is available.
 
-When production tracing is available, export one observation object per run using the
-contract in `contracts/observation.schema.json`. No Python changes are required if the
-trace already uses that normalized contract.
+To evaluate one or more already-persisted outputs, select their IDs and map them to
+one gold case:
+
+```powershell
+.\.venv\Scripts\python.exe -m rag_evaluator capture-api `
+  --case-id acme-release-quality `
+  --variant production-persisted `
+  --source recommendation-cases `
+  --record-id 1f900000-0000-0000-0000-000000000002 `
+  --output artifacts/captures/acme-release-quality.jsonl
+```
+
+The capture is read-only. It sets `retrievalTraceAvailable` to `false`, so the
+report evaluates the recommendation but omits Recall@k, nDCG@k, and all other
+retrieval metrics rather than scoring an unavailable trace as an empty retrieval.
+
+AI-insight citations may be quotations or paraphrases under the Java prompt. Such
+references are counted as unverified for expert/model review; unknown structured
+IDs remain hard failures. See
+[docs/JAVA_COMPATIBILITY.md](docs/JAVA_COMPATIBILITY.md) for the complete mapping
+and the trace fields needed for full end-to-end evaluation.
 
 ## Validation and CI
 
@@ -173,4 +208,3 @@ $env:PYTHONPATH = "src"
 For regression gating, first require zero tenant leaks, forbidden references, invalid
 entity references, and invalid policy references. Add quality thresholds only after a
 representative pilot establishes a credible baseline.
-

@@ -70,7 +70,11 @@ def _score_case(
     observation: Observation,
     k_values: tuple[int, ...],
 ) -> CaseScore:
-    metrics = score_retrieval(case, observation.retrieved_evidence, k_values)
+    metrics: dict[str, float] = {
+        "availability.retrieval_trace": 1.0 if observation.retrieval_trace_available else 0.0
+    }
+    if observation.retrieval_trace_available:
+        metrics.update(score_retrieval(case, observation.retrieved_evidence, k_values))
     metrics.update(score_grounding(case, observation.retrieved_evidence, observation.recommendations))
     metrics.update(
         score_recommendations(
@@ -106,6 +110,8 @@ def _aggregate(scores: list[CaseScore], expected_cases: int) -> dict[str, Any]:
             "max": max(values),
             "p50": percentile(values, 0.50),
             "p95": percentile(values, 0.95),
+            "observedCases": len(values),
+            "coverage": len(values) / len(scores) if scores else 0.0,
         }
     hard_failures = {
         "tenantLeakageCases": sum(
@@ -207,6 +213,16 @@ def evaluate(
         missing = sorted(set(case_index).difference(observed))
         if missing:
             warnings.append(f"variant '{variant}' is missing {len(missing)} case(s): {', '.join(missing)}")
+        unavailable_traces = sum(
+            1
+            for observation in observations
+            if observation.variant == variant and not observation.retrieval_trace_available
+        )
+        if unavailable_traces:
+            warnings.append(
+                f"variant '{variant}' has {unavailable_traces} observation(s) without retrieval traces; "
+                "retrieval metrics were omitted for those observations"
+            )
     if not observations:
         warnings.append("no observations were supplied")
 

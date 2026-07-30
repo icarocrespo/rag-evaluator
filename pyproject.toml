@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "okr-rag-evaluator"
-version = "0.1.0"
+version = "0.2.0"
 description = "Offline and black-box evaluation harness for the OKR Improvement Tool RAG and AI recommendations."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -42,4 +42,3 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-

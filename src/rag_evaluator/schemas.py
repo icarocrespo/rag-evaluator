@@ -73,6 +73,7 @@ class EvaluationCase:
     case_id: str
     company_id: str
     query: str
+    query_source: str = "controlled"
     relevant_evidence: tuple[RelevanceJudgment, ...] = ()
     valid_evidence_refs: tuple[str, ...] = ()
     valid_policy_refs: tuple[str, ...] = ()
@@ -98,10 +99,14 @@ class EvaluationCase:
             raise SchemaError("expectedAbstention must be a boolean")
         context = data.get("context", {})
         metadata = data.get("metadata", {})
+        query_source = data.get("querySource", "controlled")
+        if query_source not in {"controlled", "context-builder", "user"}:
+            raise SchemaError("querySource must be controlled, context-builder, or user")
         return cls(
             case_id=_string(data.get("caseId"), "caseId"),
             company_id=_string(data.get("companyId"), "companyId"),
             query=_string(data.get("query"), "query"),
+            query_source=query_source,
             relevant_evidence=relevant,
             valid_evidence_refs=_strings(data.get("validEvidenceRefs"), "validEvidenceRefs"),
             valid_policy_refs=_strings(data.get("validPolicyRefs"), "validPolicyRefs"),
@@ -137,23 +142,30 @@ class RetrievedEvidence:
         rank = data.get("rank", default_rank)
         if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
             raise SchemaError("retrievedEvidence[].rank must be a positive integer")
+        evidence_id = data.get("evidenceId", data.get("id"))
+        score = data.get("score", data.get("similarity"))
         return cls(
-            evidence_id=_string(data.get("evidenceId"), "retrievedEvidence[].evidenceId"),
+            evidence_id=_string(evidence_id, "retrievedEvidence[].evidenceId"),
             rank=rank,
             document_id=_string(data.get("documentId"), "retrievedEvidence[].documentId", required=False),
             source_ref=_string(data.get("sourceRef"), "retrievedEvidence[].sourceRef", required=False),
             company_id=_string(data.get("companyId"), "retrievedEvidence[].companyId", required=False),
             source_type=_string(data.get("sourceType"), "retrievedEvidence[].sourceType", required=False),
-            score=_optional_number(data.get("score"), "retrievedEvidence[].score"),
+            score=_optional_number(score, "retrievedEvidence[].score"),
             content=_string(data.get("content"), "retrievedEvidence[].content", required=False),
             method=_string(data.get("method"), "retrievedEvidence[].method", required=False),
         )
 
     @property
     def identifiers(self) -> frozenset[str]:
-        return frozenset(
+        values = {
             value for value in (self.evidence_id, self.document_id, self.source_ref) if value is not None
-        )
+        }
+        if self.source_ref and self.source_type:
+            values.add(f"knowledge:{self.source_type.upper()}:{self.source_ref}")
+            if self.source_type.upper() == "POLICY":
+                values.add(f"policy:{self.source_ref}")
+        return frozenset(values)
 
 
 @dataclass(frozen=True)
@@ -169,6 +181,7 @@ class ActionItem:
     due_in_days: int | None = None
     effort: str | None = None
     impact: str | None = None
+    priority: int | None = None
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> ActionItem:
@@ -191,6 +204,7 @@ class ActionItem:
             due_in_days=_optional_int(data.get("dueInDays"), "actionItems[].dueInDays"),
             effort=_string(data.get("effort"), "actionItems[].effort", required=False),
             impact=_string(data.get("impact"), "actionItems[].impact", required=False),
+            priority=_optional_int(data.get("priority"), "actionItems[].priority"),
         )
 
 
@@ -199,11 +213,16 @@ class RecommendationOutput:
     title: str | None = None
     diagnosis: str | None = None
     recommendation: str | None = None
+    root_cause_hypothesis: str | None = None
+    category: str | None = None
+    impact: str | None = None
     evidence_refs: tuple[str, ...] = ()
     policy_refs: tuple[str, ...] = ()
     entity_ids: tuple[str, ...] = ()
     action_items: tuple[ActionItem, ...] = ()
     confidence: float | None = None
+    source_kind: str | None = None
+    evidence_reference_mode: str = "structured"
     raw: Mapping[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -220,21 +239,35 @@ class RecommendationOutput:
         recommendation = data.get("recommendation")
         if recommendation is None:
             recommendation = data.get("recommendationText")
+        reference_mode = data.get("evidenceReferenceMode", "structured")
+        if reference_mode not in {"structured", "textual", "mixed"}:
+            raise SchemaError(
+                "recommendations[].evidenceReferenceMode must be structured, textual, or mixed"
+            )
         return cls(
             title=_string(data.get("title"), "recommendations[].title", required=False),
             diagnosis=_string(data.get("diagnosis"), "recommendations[].diagnosis", required=False),
             recommendation=_string(recommendation, "recommendations[].recommendation", required=False),
+            root_cause_hypothesis=_string(
+                data.get("rootCauseHypothesis"),
+                "recommendations[].rootCauseHypothesis",
+                required=False,
+            ),
+            category=_string(data.get("category"), "recommendations[].category", required=False),
+            impact=_string(data.get("impact"), "recommendations[].impact", required=False),
             evidence_refs=_strings(data.get("evidenceRefs"), "recommendations[].evidenceRefs"),
             policy_refs=_strings(data.get("policyRefs"), "recommendations[].policyRefs"),
             entity_ids=tuple(dict.fromkeys(entity_ids)),
             action_items=tuple(ActionItem.from_dict(item) for item in actions_raw),
             confidence=_optional_number(data.get("confidence"), "recommendations[].confidence"),
+            source_kind=_string(data.get("sourceKind"), "recommendations[].sourceKind", required=False),
+            evidence_reference_mode=reference_mode,
             raw=data,
         )
 
     @property
     def combined_text(self) -> str:
-        values = [self.title, self.diagnosis, self.recommendation]
+        values = [self.title, self.diagnosis, self.root_cause_hypothesis, self.recommendation]
         for action in self.action_items:
             values.extend((action.title, action.description, action.rationale, action.success_metric))
         return " ".join(value for value in values if value)
@@ -258,6 +291,7 @@ class RecommendationOutput:
 class Observation:
     case_id: str
     variant: str
+    retrieval_trace_available: bool = True
     retrieved_evidence: tuple[RetrievedEvidence, ...] = ()
     recommendations: tuple[RecommendationOutput, ...] = ()
     judge_scores: Mapping[str, float] = field(default_factory=dict)
@@ -292,9 +326,17 @@ class Observation:
         if not isinstance(abstention, bool):
             raise SchemaError("expectedAbstentionReported must be a boolean")
         trace = data.get("trace", {})
+        retrieval_trace_available = data.get("retrievalTraceAvailable", True)
+        if not isinstance(retrieval_trace_available, bool):
+            raise SchemaError("retrievalTraceAvailable must be a boolean")
+        if not retrieval_trace_available and retrieved_raw:
+            raise SchemaError(
+                "retrievedEvidence must be empty when retrievalTraceAvailable is false"
+            )
         return cls(
             case_id=_string(data.get("caseId"), "caseId"),
             variant=_string(data.get("variant"), "variant"),
+            retrieval_trace_available=retrieval_trace_available,
             retrieved_evidence=tuple(
                 RetrievedEvidence.from_dict(item, rank)
                 for rank, item in enumerate(retrieved_raw, start=1)

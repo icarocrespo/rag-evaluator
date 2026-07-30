@@ -3,5 +3,4 @@
 from .schemas import EvaluationCase, Observation
 
 __all__ = ["EvaluationCase", "Observation"]
-__version__ = "0.1.0"
-
+__version__ = "0.2.0"
